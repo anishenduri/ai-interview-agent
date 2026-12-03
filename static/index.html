@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#020617">
+  <title>AI Interview Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','sans-serif'], display: ['Space Grotesk','sans-serif'] } } } };
+  </script>
+  <style>
+    html,body{min-height:100%;background:#020617}
+    .glass{background:rgba(15,23,42,.82);backdrop-filter:blur(14px)}
+    .video-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .22s ease}
+    .video-layer.hidden-layer{opacity:0;pointer-events:none}
+    .video-layer.visible-layer{opacity:1}
+    .pulse-ring{box-shadow:0 0 0 0 rgba(99,102,241,.55);animation:ring 1.8s infinite}
+    @keyframes ring{70%{box-shadow:0 0 0 14px rgba(99,102,241,0)}100%{box-shadow:0 0 0 0 rgba(99,102,241,0)}}
+    button:disabled{cursor:not-allowed}
+    @media print{header,.no-print{display:none!important}body{background:white!important;color:#111827!important}.print-card{break-inside:avoid;background:white!important;color:#111827!important;border:1px solid #ddd!important}}
+  </style>
+</head>
+<body class="min-h-full text-slate-100 font-sans antialiased">
+<header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/90 backdrop-blur px-5 md:px-8 py-4 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 grid place-items-center shadow-lg shadow-indigo-500/20"><i class="fa-solid fa-brain text-lg"></i></div>
+    <div><h1 class="font-display font-bold tracking-tight">AI Interview Assistant</h1><p class="text-xs text-slate-400">One-to-one adaptive interview</p></div>
+  </div>
+  <div id="headerStatus" class="hidden items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs text-indigo-200">
+    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span id="sessionTimer">00:00</span>
+  </div>
+</header>
+
+<main class="min-h-[calc(100vh-73px)]">
+  <!-- Setup -->
+  <section id="setupView" class="mx-auto max-w-4xl px-5 py-10 md:py-14">
+    <div class="text-center mb-8">
+      <p class="text-xs uppercase tracking-[.25em] text-indigo-400 font-semibold mb-3">Practice with purpose</p>
+      <h2 class="font-display text-3xl md:text-4xl font-bold mb-3">Configure your mock interview</h2>
+      <p class="text-slate-400 max-w-2xl mx-auto text-sm md:text-base">Choose a subject and role. Add your resume or a job description to make the questions more relevant.</p>
+    </div>
+    <form id="setupForm" class="glass border border-slate-800 rounded-3xl p-5 md:p-8 space-y-6 shadow-2xl">
+      <div class="grid md:grid-cols-2 gap-5">
+        <label class="block"><span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Interview subject <b class="text-rose-400">*</b></span>
+          <input id="subjectInput" name="subject" required maxlength="120" placeholder="e.g. Python, DBMS, Machine Learning" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-indigo-500">
+        </label>
+        <label class="block"><span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Target job role <b class="text-rose-400">*</b></span>
+          <input id="jobRoleInput" name="job_role" required maxlength="120" placeholder="e.g. AI/ML Engineer, Software Developer" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-indigo-500">
+        </label>
+      </div>
+      <div class="grid md:grid-cols-2 gap-5">
+        <label class="block"><span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Difficulty</span>
+          <select id="difficultySelect" name="difficulty" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-indigo-500">
+            <option value="Beginner">Beginner — fundamentals</option><option value="Moderate" selected>Moderate — application</option><option value="Difficult">Difficult — advanced concepts</option>
+          </select>
+        </label>
+        <label class="block"><span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Session length</span>
+          <select id="durationSelect" name="duration" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-indigo-500">
+            <option value="5 minutes" data-count="5" selected>5 questions — standard</option><option value="10 minutes" data-count="10">10 questions — extended</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid md:grid-cols-2 gap-5">
+        <label class="block"><span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Resume <span class="text-slate-500 normal-case">(PDF/DOCX, max 10 MB)</span></span>
+          <div class="rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-4 hover:border-indigo-500 transition">
+            <input id="resumeFile" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-white">
+            <p id="resumeFileName" class="mt-2 text-xs text-slate-500">Optional — upload your latest resume</p>
+          </div>
+        </label>
+        <label class="block"><span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Job description <span class="text-slate-500 normal-case">(optional)</span></span>
+          <div class="rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-4 hover:border-violet-500 transition">
+            <input id="jdFile" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-violet-600 file:px-3 file:py-2 file:text-white">
+            <p id="jdFileName" class="mt-2 text-xs text-slate-500">Optional — tailor questions to a vacancy</p>
+          </div>
+        </label>
+      </div>
+      <div id="setupError" class="hidden rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200" role="alert"></div>
+      <button id="startBtn" type="submit" class="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3.5 font-semibold shadow-lg shadow-indigo-950/50 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50">
+        <i class="fa-solid fa-play mr-2"></i>Start interview
+      </button>
+      <p class="text-center text-[11px] text-slate-500">Microphone access is requested only when you start recording. Chrome or Edge is recommended.</p>
+    </form>
+  </section>
+
+  <!-- Interview -->
+  <section id="interviewView" class="hidden min-h-[calc(100vh-73px)] lg:h-[calc(100vh-73px)] lg:min-h-0 lg:flex-row">
+    <aside class="lg:w-[40%] bg-slate-900/70 border-r border-slate-800 p-5 md:p-7 flex flex-col items-center justify-between gap-5">
+      <div class="w-full flex items-center justify-between">
+        <div class="flex items-center gap-2 text-xs uppercase tracking-wider font-semibold text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Natalie · AI interviewer</div>
+        <span id="questionCounterBadge" class="rounded-full border border-slate-700 bg-slate-800 px-3 py-1 text-xs text-slate-300">Question 1 of 5</span>
+      </div>
+      <div class="relative w-full max-w-xl aspect-video overflow-hidden rounded-2xl border border-slate-700 bg-black shadow-2xl">
+        <video id="idleVideo" class="video-layer visible-layer" muted loop playsinline preload="metadata">
+          <source src="/static/gemini_generated_video_8b780892.mp4" type="video/mp4">
+        </video>
+        <video id="talkingVideo" class="video-layer hidden-layer" muted loop playsinline preload="metadata">
+          <source src="/static/speakingnew.mp4" type="video/mp4">
+        </video>
+        <div class="absolute bottom-3 left-3 rounded-lg border border-slate-700/80 bg-slate-950/85 px-3 py-2 flex items-center gap-2">
+          <i id="avatarStateIcon" class="fa-solid fa-ear-listen text-indigo-300 text-xs"></i><span id="avatarStateText" class="text-xs font-medium">Ready</span>
+        </div>
+      </div>
+      <div class="w-full max-w-xl space-y-3">
+        <div class="flex items-center justify-center gap-3">
+          <button id="replayBtn" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-medium hover:bg-slate-700"><i class="fa-solid fa-volume-high mr-2 text-indigo-300"></i>Replay question</button>
+          <button id="endInterviewBtn" type="button" class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20"><i class="fa-solid fa-flag-checkered mr-2"></i>End interview</button>
+        </div>
+        <p class="text-center text-[11px] text-slate-500">The avatar video is a visual simulation; browser speech provides the interviewer voice.</p>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 p-5 md:p-8 flex flex-col gap-5 overflow-y-auto">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5 md:p-6 shadow-xl">
+        <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-indigo-300">Current question</p>
+        <p id="liveQuestionText" class="text-lg md:text-xl leading-relaxed font-medium text-white">Preparing your first question…</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 md:p-6">
+        <div class="mb-3 flex items-center justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-widest text-slate-400"><i class="fa-solid fa-wave-square mr-2 text-violet-300"></i>Your live transcript</p><span id="transcriptionState" class="text-xs text-slate-500">Not recording</span></div>
+        <div id="liveTranscriptBox" aria-live="polite" class="min-h-32 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950 p-4 text-sm leading-6 text-slate-200">Your recognized speech will appear here. You can also type your answer below.</div>
+        <label class="block mt-4"><span class="mb-2 block text-xs text-slate-400">Edit or type your answer</span>
+          <textarea id="answerInput" rows="4" placeholder="Your answer appears here after speech recognition. You can edit it before submitting…" class="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm leading-6 outline-none focus:border-indigo-500"></textarea>
+        </label>
+      </div>
+      <div class="mt-auto flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-800 pt-5">
+        <div class="flex items-center gap-3">
+          <button id="micToggleBtn" type="button" class="h-14 w-14 rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-950/40 hover:bg-indigo-500 disabled:opacity-50 pulse-ring"><i id="micIcon" class="fa-solid fa-microphone text-xl"></i></button>
+          <div><p id="micStatusText" class="text-sm font-semibold">Start speaking</p><p class="text-xs text-slate-500">Click mic to start/stop</p></div>
+        </div>
+        <button id="submitAnswerBtn" type="button" disabled class="w-full sm:w-auto rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-7 py-3.5 font-semibold shadow-lg shadow-emerald-950/30 hover:from-emerald-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-40"><i class="fa-solid fa-paper-plane mr-2"></i>Submit answer</button>
+      </div>
+      <div id="interviewError" class="hidden rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200" role="alert"></div>
+    </div>
+  </section>
+
+  <!-- Feedback -->
+  <section id="feedbackView" class="hidden mx-auto max-w-5xl px-5 py-10 space-y-7">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-6">
+      <div><p class="text-xs uppercase tracking-[.2em] text-indigo-400 font-semibold mb-2">Interview completed</p><h2 class="font-display text-3xl font-bold">Performance report</h2><p class="mt-2 text-sm text-slate-400">A review of your responses and areas to focus on next.</p></div>
+      <button id="printBtn" type="button" class="no-print rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm hover:bg-slate-700"><i class="fa-solid fa-file-pdf mr-2 text-indigo-300"></i>Print / Save PDF</button>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center"><p class="text-xs uppercase text-slate-400">Overall score</p><p id="scoreDisplay" class="mt-2 font-display text-4xl font-bold text-indigo-300">—<span class="text-lg text-slate-500">/100</span></p></div>
+      <div class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center"><p class="text-xs uppercase text-slate-400">Confidence</p><p id="confidenceDisplay" class="mt-3 font-display text-2xl font-bold text-cyan-300">—</p></div>
+      <div class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center"><p class="text-xs uppercase text-slate-400">Questions answered</p><p id="answeredDisplay" class="mt-3 font-display text-2xl font-bold text-emerald-300">—</p></div>
+      <div class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center"><p class="text-xs uppercase text-slate-400">Role fit</p><p id="fitDisplay" class="mt-3 font-display text-2xl font-bold text-violet-300">—</p></div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-5">
+      <article class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-6"><h3 class="font-display font-semibold mb-3"><i class="fa-solid fa-chart-line mr-2 text-indigo-300"></i>Performance overview</h3><p id="summaryText" class="text-sm leading-7 text-slate-300">—</p></article>
+      <article class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-6"><h3 class="font-display font-semibold mb-3"><i class="fa-solid fa-bullseye mr-2 text-violet-300"></i>Role fit analysis</h3><p id="roleFitText" class="text-sm leading-7 text-slate-300">—</p></article>
+      <article class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-6"><h3 class="font-display font-semibold mb-3 text-emerald-300"><i class="fa-solid fa-circle-check mr-2"></i>Strengths</h3><ul id="strengthsList" class="list-disc list-inside space-y-2 text-sm text-slate-300"></ul></article>
+      <article class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-6"><h3 class="font-display font-semibold mb-3 text-amber-300"><i class="fa-solid fa-arrow-trend-up mr-2"></i>Areas to improve</h3><ul id="improvementsList" class="list-disc list-inside space-y-2 text-sm text-slate-300"></ul></article>
+    </div>
+    <article class="print-card rounded-2xl border border-slate-800 bg-slate-900 p-6"><h3 class="font-display font-semibold mb-3 text-indigo-300"><i class="fa-solid fa-list-check mr-2"></i>Recommended focus topics and next steps</h3><ul id="recommendationsList" class="list-disc list-inside space-y-2 text-sm text-slate-300"></ul></article>
+    <div class="no-print flex justify-center"><button id="restartBtn" type="button" class="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-7 py-3 font-semibold hover:from-indigo-500 hover:to-violet-500"><i class="fa-solid fa-rotate-right mr-2"></i>Start a new interview</button></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // Change this only if your Flask API is hosted somewhere other than localhost:5000.
+  const isLocalDevServer = ['5500', '5501', '5173', '3000'].includes(window.location.port);
+  const API_BASE = (window.location.protocol === 'file:' || isLocalDevServer)
+    ? 'http://127.0.0.1:5000/api'
+    : `${window.location.origin}/api`;
+
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    sessionId: null, question: '', questionNumber: 1, totalQuestions: 5,
+    recognition: null, recording: false, stoppingRecognition: false,
+    finalTranscript: '', interimTranscript: '', timerId: null, elapsed: 0,
+    busy: false, completed: false, lastQuestionSpoken: ''
+  };
+
+  const views = { setup: $('setupView'), interview: $('interviewView'), feedback: $('feedbackView') };
+  const idleVideo = $('idleVideo');
+  const talkingVideo = $('talkingVideo');
+
+  function showView(name) {
+    Object.values(views).forEach(v => v.classList.add('hidden'));
+    views[name].classList.remove('hidden');
+    if (name === 'interview') views.interview.classList.add('flex');
+    else views.interview.classList.remove('flex');
+  }
+
+  function showError(id, message) {
+    const el = $(id);
+    el.textContent = message;
+    el.classList.remove('hidden');
+  }
+  function clearError(id) {
+    const el = $(id);
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+  function setBusy(button, busy, label) {
+    button.disabled = busy;
+    if (busy) button.dataset.oldHtml = button.innerHTML;
+    button.innerHTML = busy ? `<i class="fa-solid fa-spinner fa-spin mr-2"></i>${label}` : (button.dataset.oldHtml || button.innerHTML);
+  }
+
+  async function apiRequest(path, options = {}) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    try {
+      const response = await fetch(`${API_BASE}${path}`, { ...options, signal: controller.signal });
+      const raw = await response.text();
+      let data;
+      try { data = raw ? JSON.parse(raw) : {}; }
+      catch { throw new Error(`Server returned an unreadable response (HTTP ${response.status}). Check Flask terminal for details.`); }
+      if (!response.ok || data.success === false) {
+        throw new Error(data.error || data.message || `Request failed (HTTP ${response.status}).`);
+      }
+      return data;
+    } catch (err) {
+      if (err.name === 'AbortError') throw new Error('The server took too long to respond. Please try again.');
+      if (err instanceof TypeError) throw new Error('Cannot connect to Flask. Start app.py and check the API address.');
+      throw err;
+    } finally { clearTimeout(timeout); }
+  }
+
+  function setAvatar(mode) {
+    const speaking = mode === 'speaking';
+    const show = speaking ? talkingVideo : idleVideo;
+    const hide = speaking ? idleVideo : talkingVideo;
+    hide.classList.remove('visible-layer'); hide.classList.add('hidden-layer');
+    show.classList.remove('hidden-layer'); show.classList.add('visible-layer');
+    if (speaking) {
+      idleVideo.pause();
+      if (talkingVideo.paused) { talkingVideo.currentTime = 0; talkingVideo.play().catch(() => {}); }
+      $('avatarStateIcon').className = 'fa-solid fa-volume-high text-emerald-300 text-xs';
+      $('avatarStateText').textContent = 'Natalie is speaking';
+    } else {
+      talkingVideo.pause();
+      idleVideo.play().catch(() => {});
+      $('avatarStateIcon').className = 'fa-solid fa-ear-listen text-indigo-300 text-xs';
+      $('avatarStateText').textContent = 'Listening for your answer';
+    }
+  }
+
+  function stopSpeech() {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setAvatar('listening');
+  }
+
+  function getFemaleVoice() {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices || voices.length === 0) return null;
+
+    // Prioritized list of known high-quality female voice names & keywords
+    const femaleKeywords = [
+      'zira', 'samantha', 'victoria', 'karen', 'moira', 'fiona', 
+      'tessa', 'susan', 'jenny', 'aria', 'ava', 'allison', 
+      'google us english female', 'google uk english female', 'female'
+    ];
+
+    // 1. Try matching English female voices first
+    for (const kw of femaleKeywords) {
+      const match = voices.find(v => 
+        v.lang.startsWith('en') && v.name.toLowerCase().includes(kw)
+      );
+      if (match) return match;
+    }
+
+    // 2. Try matching any female voice in another language if English not found
+    for (const kw of femaleKeywords) {
+      const match = voices.find(v => v.name.toLowerCase().includes(kw));
+      if (match) return match;
+    }
+
+    // 3. Fallback: return default or first available English voice
+    return voices.find(v => v.lang.startsWith('en')) || voices[0] || null;
+  }
+
+  function speakText(text, callback) {
+    if (!('speechSynthesis' in window) || !text) {
+      if (callback) callback();
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const femaleVoice = getFemaleVoice();
+
+    if (femaleVoice) {
+      utterance.voice = femaleVoice;
+      utterance.lang = femaleVoice.lang;
+    }
+    
+    // Slight pitch & rate adjustment for natural clarity
+    utterance.pitch = 1.05;
+    utterance.rate = 1.0;
+
+    utterance.onstart = () => setAvatar('speaking');
+
+    utterance.onend = () => {
+      setAvatar('listening');
+      if (callback) callback();
+    };
+
+    utterance.onerror = () => {
+      setAvatar('listening');
+      if (callback) callback();
+    };
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function updateTranscriptUI() {
+    const combined = `${state.finalTranscript}${state.interimTranscript ? ' ' + state.interimTranscript : ''}`.trim();
+    $('liveTranscriptBox').textContent = combined || 'Your recognized speech will appear here. You can also type your answer below.';
+    $('answerInput').value = combined;
+    $('liveTranscriptBox').scrollTop = $('liveTranscriptBox').scrollHeight;
+    $('submitAnswerBtn').disabled = state.busy || combined.length === 0;
+  }
+
+  function updateMicUI(recording) {
+    state.recording = recording;
+    $('micToggleBtn').classList.toggle('bg-rose-600', recording);
+    $('micToggleBtn').classList.toggle('bg-indigo-600', !recording);
+    $('micIcon').className = recording ? 'fa-solid fa-stop text-xl' : 'fa-solid fa-microphone text-xl';
+    $('micStatusText').textContent = recording ? 'Recording — click to stop' : 'Start speaking';
+    $('transcriptionState').textContent = recording ? 'Listening live…' : 'Not recording';
+  }
+
+  function initSpeechRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showError('interviewError', 'Speech recognition is not supported in this browser. Use Chrome or Edge, or type your answer in the text box.');
+      return false;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      clearError('interviewError');
+      state.stoppingRecognition = false;
+      updateMicUI(true);
+    };
+    recognition.onresult = (event) => {
+      state.interimTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript.trim();
+        if (event.results[i].isFinal && transcript) state.finalTranscript += (state.finalTranscript ? ' ' : '') + transcript;
+        else if (transcript) state.interimTranscript += (state.interimTranscript ? ' ' : '') + transcript;
+      }
+      updateTranscriptUI();
+    };
+    recognition.onerror = (event) => {
+      console.warn('Speech recognition:', event.error);
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        showError('interviewError', 'Microphone permission was blocked. Allow microphone access in your browser settings, then try again.');
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        showError('interviewError', `Speech recognition issue: ${event.error}. You can type your answer instead.`);
+      }
+    };
+    recognition.onend = () => {
+      updateMicUI(false);
+      // Interim text is deliberately not treated as finalized transcript.
+      state.interimTranscript = '';
+      updateTranscriptUI();
+      state.stoppingRecognition = false;
+    };
+    state.recognition = recognition;
+    return true;
+  }
+
+  function startTimer() {
+    clearInterval(state.timerId);
+    state.elapsed = 0;
+    $('headerStatus').classList.remove('hidden');
+    $('headerStatus').classList.add('flex');
+    const tick = () => {
+      state.elapsed++;
+      const m = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
+      const s = String(state.elapsed % 60).padStart(2, '0');
+      $('sessionTimer').textContent = `${m}:${s}`;
+    };
+    $('sessionTimer').textContent = '00:00';
+    state.timerId = setInterval(tick, 1000);
+  }
+  function stopTimer() { clearInterval(state.timerId); state.timerId = null; }
+
+  function setQuestion(data) {
+    state.question = data.question || data.next_question || data.current_question || '';
+    state.questionNumber = Number(data.question_number || data.current_question_number || state.questionNumber || 1);
+    state.totalQuestions = Number(data.total_questions || data.max_questions || state.totalQuestions || 5);
+    $('liveQuestionText').textContent = state.question || 'The server did not return a question.';
+    $('questionCounterBadge').textContent = `Question ${state.questionNumber} of ${state.totalQuestions}`;
+    state.finalTranscript = '';
+    state.interimTranscript = '';
+    $('answerInput').value = '';
+    $('liveTranscriptBox').textContent = 'Your recognized speech will appear here. You can also type your answer below.';
+    $('submitAnswerBtn').disabled = true;
+    speakText(state.question);
+  }
+
+  $('resumeFile').addEventListener('change', e => {
+    $('resumeFileName').textContent = e.target.files[0]?.name || 'Optional — upload your latest resume';
+  });
+  $('jdFile').addEventListener('change', e => {
+    $('jdFileName').textContent = e.target.files[0]?.name || 'Optional — tailor questions to a vacancy';
+  });
+
+  $('setupForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearError('setupError');
+    const resume = $('resumeFile').files[0];
+    const jd = $('jdFile').files[0];
+    const allowed = /\.(pdf|docx)$/i;
+    for (const [file, label] of [[resume, 'Resume'], [jd, 'Job description']]) {
+      if (file && !allowed.test(file.name)) { showError('setupError', `${label} must be a PDF or DOCX file.`); return; }
+      if (file && file.size > 10 * 1024 * 1024) { showError('setupError', `${label} exceeds the 10 MB limit.`); return; }
+    }
+    const button = $('startBtn');
+    setBusy(button, true, 'Preparing interview…');
+    const formData = new FormData();
+    formData.append('subject', $('subjectInput').value.trim());
+    formData.append('job_role', $('jobRoleInput').value.trim());
+    formData.append('difficulty', $('difficultySelect').value);
+    formData.append('duration', $('durationSelect').value);
+    formData.append('num_questions', $('durationSelect').selectedOptions[0].dataset.count || '5');
+    if (resume) formData.append('resume', resume);
+    if (jd) formData.append('job_description', jd);
+    try {
+      const data = await apiRequest('/start-interview', { method: 'POST', body: formData });
+      if (!data.session_id) throw new Error('The backend did not return a session_id. Check the /api/start-interview response.');
+      state.sessionId = data.session_id;
+      state.completed = false;
+      state.questionNumber = Number(data.question_number || 1);
+      state.totalQuestions = Number(data.total_questions || data.max_questions || $('durationSelect').selectedOptions[0].dataset.count || 5);
+      showView('interview');
+      startTimer();
+      setQuestion(data);
+      idleVideo.play().catch(() => {});
+    } catch (err) {
+      showError('setupError', err.message);
+    } finally { setBusy(button, false); }
+  });
+
+  $('micToggleBtn').addEventListener('click', () => {
+    clearError('interviewError');
+    if (!state.recognition && !initSpeechRecognition()) return;
+    if (state.recording) {
+      state.stoppingRecognition = true;
+      try { state.recognition.stop(); } catch (err) { console.warn(err); }
+      return;
+    }
+    // Start a fresh answer when recording begins.
+    state.finalTranscript = '';
+    state.interimTranscript = '';
+    updateTranscriptUI();
+    try { state.recognition.start(); }
+    catch (err) { showError('interviewError', 'Could not start the microphone. Wait a moment and try again, or type your answer.'); }
+  });
+
+  $('answerInput').addEventListener('input', () => {
+    const typed = $('answerInput').value.trim();
+    $('submitAnswerBtn').disabled = state.busy || typed.length === 0;
+    $('liveTranscriptBox').textContent = $('answerInput').value || 'Your answer will appear here.';
+  });
+
+  $('submitAnswerBtn').addEventListener('click', async () => {
+    if (state.busy || !state.sessionId) return;
+    const answer = $('answerInput').value.trim();
+    if (!answer) { showError('interviewError', 'Please speak or type an answer before submitting.'); return; }
+    clearError('interviewError');
+    stopSpeech();
+    if (state.recording && state.recognition) {
+      try { state.recognition.stop(); } catch (_) {}
+      // Recognition final events can arrive asynchronously. Use the text already visible in the answer field.
+    }
+    state.busy = true;
+    $('submitAnswerBtn').disabled = true;
+    $('submitAnswerBtn').innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Evaluating answer…';
+    $('micToggleBtn').disabled = true;
+    try {
+      const data = await apiRequest('/submit-answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: state.sessionId, answer })
+      });
+      if (data.completed === true || data.interview_completed === true || data.is_complete === true) {
+        state.completed = true;
+        await fetchFeedback();
+      } else if (data.question || data.next_question || data.current_question) {
+        setQuestion(data);
+      } else {
+        throw new Error('The backend response did not include the next question or a completed status.');
+      }
+    } catch (err) {
+      showError('interviewError', err.message);
+    } finally {
+      state.busy = false;
+      $('micToggleBtn').disabled = false;
+      $('submitAnswerBtn').innerHTML = '<i class="fa-solid fa-paper-plane mr-2"></i>Submit answer';
+      const typed = $('answerInput').value.trim();
+      $('submitAnswerBtn').disabled = !typed;
+    }
+  });
+
+  $('replayBtn').addEventListener('click', () => {
+    if (state.question) speakText(state.question);
+  });
+
+  async function fetchFeedback() {
+    stopSpeech();
+    if (state.recording && state.recognition) { try { state.recognition.stop(); } catch (_) {} }
+    $('submitAnswerBtn').disabled = true;
+    try {
+      const data = await apiRequest('/get-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: state.sessionId })
+      });
+      renderFeedback(data.feedback || data.report || data);
+      stopTimer();
+      showView('feedback');
+    } catch (err) {
+      showError('interviewError', `Could not generate the report: ${err.message}`);
+      // Keep the interview view visible so the user never lands on an empty report.
+      $('submitAnswerBtn').disabled = !$('answerInput').value.trim();
+      state.completed = false;
+    }
+  }
+
+  function asText(value, fallback = 'Not provided by the feedback service.') {
+    if (value === null || value === undefined || value === '') return fallback;
+    if (Array.isArray(value)) return value.map(v => typeof v === 'string' ? v : JSON.stringify(v)).join(' ');
+    if (typeof value === 'object') return value.text || value.summary || JSON.stringify(value);
+    return String(value);
+  }
+  function firstValue(obj, keys, fallback) {
+    for (const key of keys) if (obj && obj[key] !== undefined && obj[key] !== null) return obj[key];
+    return fallback;
+  }
+  function renderList(id, value) {
+    const list = $(id);
+    list.replaceChildren();
+    const items = Array.isArray(value) ? value : (value ? [value] : []);
+    if (!items.length) items.push('No specific items were returned.');
+    items.forEach(item => {
+      const li = document.createElement('li');
+      li.textContent = typeof item === 'string' ? item : (item.text || item.topic || item.recommendation || JSON.stringify(item));
+      list.appendChild(li);
+    });
+  }
+  function renderFeedback(feedback) {
+    const f = feedback || {};
+    const score = firstValue(f, ['overall_score','score','overallScore'], null);
+    const numericScore = Number(score);
+    $('scoreDisplay').innerHTML = `${score === null || !Number.isFinite(numericScore) ? '—' : String(numericScore)}<span class="text-lg text-slate-500">/100</span>`;
+    $('confidenceDisplay').textContent = asText(firstValue(f, ['confidence_level','confidence','confidenceLevel'], '—'), '—');
+    $('answeredDisplay').textContent = `${state.questionNumber} / ${state.totalQuestions}`;
+    $('fitDisplay').textContent = asText(firstValue(f, ['role_fit_score','role_fit','fit_score','roleFit'], '—'), '—');
+    $('summaryText').textContent = asText(firstValue(f, ['performance_overview','summary','executive_summary','overall_feedback'], null));
+    $('roleFitText').textContent = asText(firstValue(f, ['role_fit_analysis','role_fit_explanation','fit_analysis','role_fit','roleFit'], null));
+    renderList('strengthsList', firstValue(f, ['strengths','confident_areas','areas_of_strength'], []));
+    renderList('improvementsList', firstValue(f, ['improvement_areas','areas_to_improve','weaknesses','improvements'], []));
+    renderList('recommendationsList', firstValue(f, ['focus_topics','recommendations','next_steps','topics_to_revise'], []));
+  }
+
+  $('endInterviewBtn').addEventListener('click', async () => {
+    if (state.busy) return;
+    const answer = $('answerInput').value.trim();
+    const message = state.completed
+      ? 'Generate your performance report now?'
+      : 'Your current backend generates feedback only after all configured questions are completed. End Interview cannot safely skip the remaining questions. Submit your current answer and continue to the final question?';
+    if (!confirm(message)) return;
+    if (answer) $('submitAnswerBtn').click();
+    else showError('interviewError', 'Answer the current question first. The backend requires a completed interview before generating the report.');
+  });
+
+  $('printBtn').addEventListener('click', () => window.print());
+  $('restartBtn').addEventListener('click', () => window.location.reload());
+
+  window.addEventListener('beforeunload', () => {
+    stopSpeech();
+    stopTimer();
+    if (state.recognition && state.recording) { try { state.recognition.stop(); } catch (_) {} }
+  });
+
+  // Initialize the two video layers in a true paused/playing state.
+  talkingVideo.pause();
+  idleVideo.play().catch(() => {});
+
+  // Pre-cache voices when available
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => {
+      window.speechSynthesis.getVoices();
+    };
+  }
+})();
+</script>
+</body>
+</html>
